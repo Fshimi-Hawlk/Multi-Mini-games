@@ -4,6 +4,11 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Terrain generation and course layout for Golf 3D.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix terrain texture mapping and extend the lawn behind the tee mark.
+            - v1.1 Bugfix Patch: Add white clouds to the daytime sky.
 */
 #include "golf.h"
 #include "rlgl.h"
@@ -351,14 +356,15 @@ Vector3 Golf_GetTerrainNormal(GolfGame *g, float x, float z) {
 void Golf_DrawTerrain(GolfGame *g) {
     HoleData *h    = &g->holes[g->current_hole];
     float     zmax = h->distance_m * SCALE + 20.0f;
+    float     zmin = -30.0f;   /* extends the lawn behind the tee */
     float     xmin = -40.0f, xmax = 40.0f;
     float     step = (xmax - xmin) / GRID_N;
-    float     zstep = zmax / GRID_N;
+    float     zstep = (zmax - zmin) / GRID_N;
     int       iz, ix;
 
     for (iz = 0; iz < GRID_N; iz++) {
         for (ix = 0; ix < GRID_N; ix++) {
-            float x0 = xmin + ix * step,  z0 = iz * zstep;
+            float x0 = xmin + ix * step,  z0 = zmin + iz * zstep;
             float x1 = x0 + step,         z1 = z0 + zstep;
             float y00 = Golf_GetTerrainHeight(g, x0, z0);
             float y10 = Golf_GetTerrainHeight(g, x1, z0);
@@ -368,7 +374,10 @@ void Golf_DrawTerrain(GolfGame *g) {
             float cy  = Golf_GetTerrainHeight(g, cx, cz);
             UNUSED(cy);
             SurfaceType surf = Golf_GetSurface(g, cx, cz);
-            
+            /* Behind the tee, keep the lawn: an obstacle must not
+             * tint the foreground in front of the tee mark. */
+            if (cz < h->tee_pos.z) surf = SURF_ROUGH;
+
             Texture2D tex;
             switch (surf) {
                 case SURF_FAIRWAY: tex = g->tex_fairway; break;
@@ -379,6 +388,9 @@ void Golf_DrawTerrain(GolfGame *g) {
                 default:        tex = g->tex_rough;  break;
             }
             
+            /* One repeat every few metres. Mapping 0..1 on each cell
+             * squashes the whole photo into ~1 unit and reads as noise. */
+            const float tile = 6.0f;
             if (tex.id == 0) {
                 Color col = h->rough_color;
                 switch (surf) {
@@ -397,10 +409,10 @@ void Golf_DrawTerrain(GolfGame *g) {
             rlSetTexture(tex.id);
             rlBegin(RL_QUADS);
                 rlColor4ub(255, 255, 255, 255);
-                rlTexCoord2f(0, 0); rlVertex3f(x0, y00, z0);
-                rlTexCoord2f(1, 0); rlVertex3f(x0, y01, z1);
-                rlTexCoord2f(1, 1); rlVertex3f(x1, y11, z1);
-                rlTexCoord2f(0, 1); rlVertex3f(x1, y10, z0);
+                rlTexCoord2f(x0 / tile, z0 / tile); rlVertex3f(x0, y00, z0);
+                rlTexCoord2f(x0 / tile, z1 / tile); rlVertex3f(x0, y01, z1);
+                rlTexCoord2f(x1 / tile, z1 / tile); rlVertex3f(x1, y11, z1);
+                rlTexCoord2f(x1 / tile, z0 / tile); rlVertex3f(x1, y10, z0);
             rlEnd();
             rlSetTexture(0);
         }
@@ -513,17 +525,31 @@ void Golf_DrawHazards(GolfGame *g) {
     int       i;
 
     /* Nuages */
+    /* Light white clouds: clusters of spheres, far away and high up, drifting */
     {
-        float     zc     = h->distance_m * SCALE * 0.5f;
-        Color     sky    = {140,200,240,30};
-        Color     sky2   = {100,160,220,60};
-        int       c;
-        for (c = 0; c < 4; c++) {
-            float cx2 = -20.0f + c*15.0f;
-            float cz2 = zc*0.3f + c*12.0f;
-            float cy2 = 18.0f + (float)(c%3)*4.0f;
-            DrawSphere((Vector3){cx2,         cy2,      cz2}, 4.0f+c*0.8f, sky);
-            DrawSphere((Vector3){cx2+3.5f,    cy2-1.0f, cz2}, 3.0f,        sky2);
+        static const float cl[8][4] = {   /* x, z (relative to the hole), y, size */
+            {-170.0f,  60.0f, 55.0f, 1.00f}, { 120.0f, 180.0f, 70.0f, 1.30f},
+            { -60.0f, 320.0f, 62.0f, 1.10f}, { 210.0f, -40.0f, 48.0f, 0.90f},
+            {-230.0f, 260.0f, 75.0f, 1.40f}, {  40.0f, 460.0f, 66.0f, 1.20f},
+            { 160.0f, 380.0f, 58.0f, 1.00f}, {-120.0f, -90.0f, 52.0f, 0.95f}
+        };
+        float zc    = h->distance_m * SCALE * 0.5f;
+        float drift = fmodf(t * 1.2f, 600.0f);
+        Color white = {255,255,255,235};
+        Color shade = {222,232,244,235};
+        int   c;
+        for (c = 0; c < 8; c++) {
+            float s   = cl[c][3];
+            float cx2 = cl[c][0] + drift;
+            float cz2 = zc + cl[c][1];
+            float cy2 = cl[c][2];
+            if (cx2 > 300.0f) cx2 -= 600.0f;
+            DrawSphere((Vector3){cx2,           cy2 - 1.5f*s, cz2}, 7.0f*s, shade);
+            DrawSphere((Vector3){cx2 + 8.0f*s,  cy2 - 2.0f*s, cz2}, 5.5f*s, shade);
+            DrawSphere((Vector3){cx2 - 8.0f*s,  cy2 - 2.0f*s, cz2}, 5.0f*s, shade);
+            DrawSphere((Vector3){cx2 + 1.0f*s,  cy2 + 1.5f*s, cz2}, 7.0f*s, white);
+            DrawSphere((Vector3){cx2 + 7.0f*s,  cy2 + 0.0f*s, cz2}, 5.0f*s, white);
+            DrawSphere((Vector3){cx2 - 7.0f*s,  cy2 - 0.5f*s, cz2}, 4.5f*s, white);
         }
     }
 

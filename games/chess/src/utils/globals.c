@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Global variables and constants for the Chess game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Define the en-passant target globals.
 */
 #include "types.h"
 
@@ -86,6 +90,8 @@ bool moveSimulationRendering = false; ///< Flag for move simulation rendering mo
 
 int winner = -1;                 ///< Winner player (0 for white, 1 for black, -1 for none)
 int playerTurn = 0;              ///< Current player turn (0 for white, 1 for black)
+int enPassantX = -1;             ///< Column of the en-passant target, or -1
+int enPassantY = -1;             ///< Row of the en-passant target, or -1
 
 /**
     @brief Array to store all moves played in algebraic notation.

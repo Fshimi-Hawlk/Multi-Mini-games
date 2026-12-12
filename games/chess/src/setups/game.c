@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Game initialization and management functions for Echecs.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Reset the turn and en-passant state in resetGame().
 */
 #include "game.h"
 #include "globals.h"
@@ -215,6 +219,9 @@ int initGame(Board_t board) {
 void resetGame(void) {
     previousMoveCell[0].x = -1;
     nbPositionsPossibles = 0;
+    playerTurn = COLOR_PIECE_WHITE;
+    enPassantX = -1;
+    enPassantY = -1;
 }
 
 /**

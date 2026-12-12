@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Game logic and algorithms for chess.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Declare resolveEnPassant().
 */
 #ifndef ALGO_H
 #define ALGO_H
@@ -25,6 +29,12 @@ void selectPiece(Board_t board, IVec2_st targetPos);
     @return                           true if the move was successful, false otherwise
 */
 bool movement(Board_t board, Piece_st* selectionnedPiece, IVec2_st boardPos);
+
+/**
+    @brief Apply an en-passant capture if this pawn move is one, then record
+           the new en-passant target (the skipped square of a double step, or none).
+*/
+void resolveEnPassant(Board_t board, Piece_st* piece, int fromX, int fromY, int toX, int toY, bool targetWasEmpty);
 
 /**
     @brief Check if a piece can be placed at a specific position.

@@ -136,7 +136,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 # ============================================================
 # Targets
 # ============================================================
-.PHONY: all static-lib rebuild rebuild-obj clean run-main run-gdb help
+.PHONY: all static-lib rebuild rebuild-obj clean run-main run-gdb help tests run-tests
 
 all: $(BIN)
 
@@ -160,6 +160,11 @@ clean:
 
 run-main:
 	@if [ -f $(BIN) ]; then $(TOOL) ./$(BIN); else echo "No executable"; fi
+
+# No tests for mini-golf: empty targets so that root `make tests` /
+# `make run-tests` can walk every module.
+tests run-tests:
+	@echo "mini-golf : aucun test."
 
 run-gdb:
 	@if [ -f $(BIN) ]; then gdb $(BIN); else echo "No executable"; fi

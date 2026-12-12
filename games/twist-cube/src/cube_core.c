@@ -4,6 +4,10 @@
     @date 2026-04-02
     @date 2026-04-14
     @brief Core logic and rendering for the 3D Rubik's Cube game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the rotation direction and the timers.
 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -176,8 +180,7 @@ int main(void) {
 
     readLastTimers(timersArray, &nTimers);
     temp = readBestTimer();
-    if (temp == -1) return 1;
-    bestTimer = temp;
+    bestTimer = (temp < 0) ? 0 : temp;
 
     while (!WindowShouldClose()) {
         UpdateCameraOrbit(&camera, (Vector3){0,0,0}, radius, &angleX, &angleY);
@@ -214,8 +217,7 @@ int main(void) {
             writeTimer(timer);
             readLastTimers(timersArray, &nTimers);
             temp = readBestTimer();
-            if (temp == -1) return 1;
-            bestTimer = temp;
+            bestTimer = (temp < 0) ? 0 : temp;
             wasSolved = true;
         }
 
@@ -733,7 +735,7 @@ void mouvement(Cube *cube) {
     for (int i = 0; i < n; i++) {
         if (IsKeyPressed(moveKeyToFunction[i].key)) {
             // Si shift est enfoncé → sens horaire (1), sinon antihoraire (0)
-            clockwise = IsKeyDown(KEY_LEFT_SHIFT) ? 0 : 1;
+            clockwise = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) ? 1 : 0;
             moveKeyToFunction[i].rotate(cube, clockwise);
         }
     }
@@ -875,26 +877,23 @@ bool isCubeSolve(Cube* cube) {
 
 void writeTimer(double timer) {
     FILE *fOld = fopen("assets/timers.txt", "r");
-    if (!fOld) {
-        printf("Problème ouverture fichier timers.\n");
-        return;
-    }
 
     FILE *fTemp = fopen("assets/temp.txt", "w");
     if (!fTemp) {
         printf("Problème ouverture fichier temp.\n");
-        fclose(fOld);
+        if (fOld) fclose(fOld);
         return;
     }
 
     fprintf(fTemp, "%d\n", (int)timer);
 
-    char buffer[1024];
-    while (fgets(buffer, sizeof(buffer), fOld)) {
-        fputs(buffer, fTemp);
+    if (fOld) {
+        char buffer[1024];
+        while (fgets(buffer, sizeof(buffer), fOld)) {
+            fputs(buffer, fTemp);
+        }
+        fclose(fOld);
     }
-
-    fclose(fOld);
     fclose(fTemp);
 
     remove("assets/timers.txt");
@@ -904,7 +903,7 @@ void writeTimer(double timer) {
 void readLastTimers(int timersArray[5], int* n) {
     FILE *fd = fopen("assets/timers.txt", "r");
     if (!fd) {
-        printf("Problème ouverture fichier timers.\n");
+        *n = 0;
         return;
     }
 

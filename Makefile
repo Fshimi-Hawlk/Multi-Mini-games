@@ -191,9 +191,9 @@ run-tests: tests
 			total_modules=$$((total_modules+1)); \
 			echo ""; \
 		fi; \
-	done
-	@echo "-----------------------------------------------"
-	$(SILENT_PREFIX)if [ $$all_passed -eq 1 ]; then \
+	done; \
+	echo "-----------------------------------------------"; \
+	if [ $$all_passed -eq 1 ]; then \
 		echo "ALL TESTS PASSED across $$total_modules module(s)."; \
 	else \
 		echo "SOME TESTS FAILED ($$failed_modules / $$total_modules modules had failures)."; \

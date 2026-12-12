@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief 3D Camera management for Golf 3D.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Lower the initial camera pitch so the sky is visible from the start view.
 */
 #include "golf.h"
 
@@ -23,7 +27,7 @@ void GCam_Init(GolfCamera *c, Vector3 target) {
 
     c->mode     = CAM_ORBIT;
     c->yaw      = 180.0f;
-    c->pitch    = 35.0f;
+    c->pitch    = 16.0f;
     c->distance = 12.0f;
     c->target   = target;
     c->fov      = 60.0f;

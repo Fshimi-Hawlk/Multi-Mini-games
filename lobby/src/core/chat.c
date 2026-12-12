@@ -4,6 +4,10 @@
     @date 2026-04-14
     @date 2026-04-14
     @brief chat.c implementation/header file
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Use the lobby game id for chat messages.
 */
 #include "core/chat.h"
 
@@ -59,7 +63,7 @@ void updateChat(void) {
         if (IsKeyPressed(KEY_ENTER)) {
             if (lobby_game.chat.inputPos > 0 && networkSocket != -1) {
                 u16 payloadLen = (u16)strlen(lobby_game.chat.inputBuffer) + 1;
-                GameTLVHeader_St tlv = { .gameId = 0, .action = ACTION_CODE_LOBBY_CHAT, .length = htons(payloadLen) };
+                GameTLVHeader_St tlv = { .gameId = MINI_GAME_ID_LOBBY, .action = ACTION_CODE_LOBBY_CHAT, .length = htons(payloadLen) };
                 RUDPHeader_St h; rudpGenerateHeader(&serverConnection, ACTION_CODE_GAME_DATA, &h);
                 h.senderId = htons((u16)lobby_game.clientId);
                 

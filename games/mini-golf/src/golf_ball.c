@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Ball physics, input handling, and rendering for Golf 3D.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the wind compass and the wind effect on the ball.
 */
 #include "golf.h"
 
@@ -54,8 +58,10 @@ void Ball_Shoot(GolfGame *g) {
     b->vel.z = cosf(final_angle) * cosf(loft) * speed;
 
     /* Effet vent initial */
-    b->vel.x += g->wind.vec.x * 0.15f;
-    b->vel.z += g->wind.vec.z * 0.15f;
+    /* Initial wind effect: vec is a unit vector, speed is in km/h. */
+    float wind_ms = g->wind.speed / 3.6f;
+    b->vel.x += g->wind.vec.x * wind_ms * 0.25f;
+    b->vel.z += g->wind.vec.z * wind_ms * 0.25f;
 
     b->state = BALL_FLYING;
     b->spin  = speed * 0.8f;
@@ -72,8 +78,11 @@ void Ball_Shoot(GolfGame *g) {
 */
 void Ball_ApplyWindEffect(GolfGame *g, float dt) {
     float wind_ms = g->wind.speed / 3.6f;
-    g->ball.vel.x += g->wind.vec.x * wind_ms * 0.002f * dt;
-    g->ball.vel.z += g->wind.vec.z * wind_ms * 0.002f * dt;
+    /* vec is a unit direction. 0.5 m/s² per m/s of wind is enough to
+     * drift a shot without overriding the club. */
+    const float accel = 0.5f;
+    g->ball.vel.x += g->wind.vec.x * wind_ms * accel * dt;
+    g->ball.vel.z += g->wind.vec.z * wind_ms * accel * dt;
 }
 
 /* ─── Physique ───────────────────────────────────────────────────────────── */

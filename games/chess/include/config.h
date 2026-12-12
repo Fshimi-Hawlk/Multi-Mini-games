@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Configuration constants for the chess game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the sounds asset path.
 */
 #ifndef CONFIG_H
 #define CONFIG_H
@@ -56,6 +60,6 @@
 /**
     @brief Path to the chess sound assets
 */
-#define SOUNDS_PATH "chess/assets/sounds/"
+#define SOUNDS_PATH "games/chess/assets/sounds/"
 
 #endif

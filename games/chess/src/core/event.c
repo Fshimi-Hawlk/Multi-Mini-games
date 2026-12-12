@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Event handling for Chess.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the king looked up for the current player.
 */
 #include "event.h"
 #include "globals.h"
@@ -35,8 +39,8 @@ void handleEvents(Board_t board) {
                     finished = true;
                 } 
                 else {
-                    Player_st* adversary = (playerTurn == COLOR_PIECE_WHITE) ? blackPlayer : whitePlayer;
-                    Piece_st* king = adversary->pieces[PIECE_ORDER_KING];
+                    Player_st* currentPlayer = (playerTurn == COLOR_PIECE_WHITE) ? whitePlayer : blackPlayer;
+                    Piece_st* king = currentPlayer->pieces[PIECE_ORDER_KING];
 
                     if (isInCheck(board, king, king->pos.x, king->pos.y, playerTurn)) {
                         PlaySound(sound_check);

@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Implementation of core gameplay logic for the Snake mini-game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix tail collision and the full-board case.
 */
 #include "core/game.h"
 #include "utils/common.h"
@@ -13,8 +17,11 @@ bool snake_isOOB(iVector2 coord) {
 }
 
 bool snake_selfCollision(const Snake_St* const snake, iVector2 nextHeadPos) {
-    SnakeBodyPart_St* temp = snake->head;
-    for (int i = 0; i < snake->bodyLength - 1 && temp != NULL; i++) {
+    /* The list head is the tail of the snake. It vacates its cell on this
+     * tick unless the move eats, and a cell cannot be both the tail and an
+     * apple, so stepping onto the tail is legal. */
+    SnakeBodyPart_St* temp = (snake->head != NULL) ? snake->head->suivant : NULL;
+    for (int i = 1; i < snake->bodyLength && temp != NULL; i++) {
         if (nextHeadPos.x == temp->coord.x && nextHeadPos.y == temp->coord.y) {
             return true;
         }
@@ -49,23 +56,36 @@ void snake_updateBoard(Board_t board, const Snake_St* const snake) {
     }
 }
 
-void snake_spawnApple(Board_t board) {
-    iVector2 appleCoord = {0};
+static bool snake_cellOccupied(const Board_t board, int x, int y) {
+    int tile = board[y][x];
+    return tile == GAME_TILE_HEAD || tile == GAME_TILE_BODY || tile == GAME_TILE_APPLE;
+}
 
-    do {
-        appleCoord.x = rand() % SIZE_BOARD;
-        appleCoord.y = rand() % SIZE_BOARD;
-    } while (0
-     || (board[appleCoord.y][appleCoord.x] == GAME_TILE_HEAD) 
-     || (board[appleCoord.y][appleCoord.x] == GAME_TILE_BODY) 
-     || (board[appleCoord.y][appleCoord.x] == GAME_TILE_APPLE)
-    );
+bool snake_spawnApple(Board_t board) {
+    int freeCells = 0;
+    for (int y = 0; y < SIZE_BOARD; y++) {
+        for (int x = 0; x < SIZE_BOARD; x++) {
+            if (!snake_cellOccupied(board, x, y)) freeCells++;
+        }
+    }
+    if (freeCells == 0) return false;
 
-    board[appleCoord.y][appleCoord.x] = GAME_TILE_APPLE;
+    int pick = rand() % freeCells;
+    for (int y = 0; y < SIZE_BOARD; y++) {
+        for (int x = 0; x < SIZE_BOARD; x++) {
+            if (snake_cellOccupied(board, x, y)) continue;
+            if (pick == 0) {
+                board[y][x] = GAME_TILE_APPLE;
+                return true;
+            }
+            pick--;
+        }
+    }
+    return false;
 }
 
 void snake_writeRecord(int highScore) {
-    FILE *fd = fopen("assets/highScore.txt", "w");
+    FILE *fd = fopen(ASSET_PATH "highScore.txt", "w");
     if (!fd) {
         return;
     }
@@ -77,7 +97,7 @@ void snake_writeRecord(int highScore) {
 int snake_readRecord(void) {
     int highScore = 0;
 
-    FILE *fd = fopen("assets/highScore.txt", "r");
+    FILE *fd = fopen(ASSET_PATH "highScore.txt", "r");
     if (!fd) {
         return highScore;
     }

@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Global variables and constants for the chess game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Add the en-passant target globals.
 */
 #ifndef GLOBAL_H
 #define GLOBAL_H
@@ -37,6 +41,8 @@ extern bool moveSimulationRendering;                ///< Flag for move simulatio
 
 extern int winner;                                  ///< Winner player (0 for white, 1 for black, -1 for none)
 extern int playerTurn;                              ///< Current player turn (0 for white, 1 for black)
+extern int enPassantX;                              ///< Column of the en-passant target, or -1
+extern int enPassantY;                              ///< Row of the en-passant target, or -1
 extern int nbMoves;                                 ///< Number of moves played so far
 extern char movesPlayed[NB_MAX_MOVE][7];            ///< Array to store all moves played in algebraic notation
 extern char *moveMade;                              ///< Buffer for the last move made

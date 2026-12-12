@@ -54,7 +54,7 @@ STATIC_LIB := $(LIB_DIR)/lib$(LIB_NAME).a
 CFLAGS += -MMD -MP
 -include $(DEPS)
 
-.PHONY: all static-lib clean rebuild run run-main run-gdb help
+.PHONY: all static-lib clean rebuild run run-main run-gdb help tests run-tests
 
 all: $(BIN) $(STATIC_LIB)
 
@@ -78,6 +78,11 @@ clean:
 	$(SILENT)rm -rf $(BUILD_DIR)
 
 rebuild: clean all
+
+# No tests for suika: empty targets so that root `make tests` /
+# `make run-tests` can walk every module.
+tests run-tests:
+	@echo "suika : aucun test."
 
 run: all
 	@./$(BIN)

@@ -73,3 +73,9 @@ docs/doxygen/Doxyfile.*
 *:Zone.Identifier
 *#Uf03aZone.Identifier
 *Zone.Identifier
+
+# Generated files that should not be versioned (v1.1 Bugfix Patch)
+# Player progress, written by the game (firstparty/progress.h)
+assets/gameData/progress.dat
+# Compiled test binaries
+network/tests/test_rudp

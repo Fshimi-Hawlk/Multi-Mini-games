@@ -4,6 +4,10 @@
     @date 2026-03-30
     @date 2026-04-14
     @brief Implementation of central game state management and level loading.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Guard grass generation when there is no terrain.
 */
 #include "editor/io.h"
 
@@ -13,6 +17,10 @@
 #include "sharedUtils/container.h"
 
 static void initGrass(void) {
+    if (terrains.count == 0) {
+        grassCount = 0;
+        return;
+    }
     Rectangle floor = terrains.items[0].rect;
     grassCount = 0;
 

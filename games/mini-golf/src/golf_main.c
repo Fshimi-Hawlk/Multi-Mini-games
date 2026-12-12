@@ -4,6 +4,11 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Core game logic for Golf 3D: wind, aim arrow, club billboard,
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix terrain and sprite texture loading (mipmaps, repeat wrapping).
+            - v1.1 Bugfix Patch: Add a realistic daytime sky (gradient, soft sun) drawn behind the 3D scene.
 */
 #include "golf.h"
 
@@ -14,10 +19,13 @@
     @param[in,out] g Golf game state.
 */
 void Game_NewWind(GolfGame *g) {
-    float spd = (float)GetRandomValue(0, 30) / 10.0f;
-    float rad = (float)GetRandomValue(0, 360) * DEG2RAD;
-    g->wind.speed = spd;
-    g->wind.vec = (Vector3){sinf(rad)*spd, 0.0f, cosf(rad)*spd};
+    float kmh = (float)GetRandomValue(0, 35);
+    float deg = (float)GetRandomValue(0, 359);
+    float rad = deg * DEG2RAD;
+    g->wind.speed = kmh;
+    g->wind.direction = deg;
+    /* Unit vector. Physics scales it by speed (km/h). */
+    g->wind.vec = (Vector3){sinf(rad), 0.0f, cosf(rad)};
 }
 
 /* ─── Flèche de visée 3D ─────────────────────────────────────────────────── */
@@ -73,6 +81,52 @@ static void draw_tee_markers(GolfGame *g) {
     }
 }
 
+/* ─── Textures ───────────────────────────────────────────────────────────── */
+
+/**
+    @brief Load a sprite (ball, club). Bilinear, no mipmaps required.
+*/
+static Texture2D load_sprite_texture(const char *path) {
+    Texture2D tex = LoadTexture(path);
+    if (tex.id == 0) {
+        TraceLog(LOG_WARNING, "MINI-GOLF: texture manquante: %s", path);
+        return tex;
+    }
+    SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+    SetTextureWrap(tex, TEXTURE_WRAP_CLAMP);
+    return tex;
+}
+
+/**
+    @brief Load a terrain texture and make it a complete mipmapped texture.
+
+    TRILINEAR sampling without mipmaps leaves the texture incomplete.
+    Mesa (llvmpipe and the WSL d3d12 GL layer) then draws it black or
+    as garbage. Mipmaps plus repeat wrapping is what the terrain UVs need.
+*/
+static Texture2D load_terrain_texture(const char *path) {
+    Texture2D tex = LoadTexture(path);
+    if (tex.id == 0) {
+        TraceLog(LOG_WARNING, "MINI-GOLF: texture manquante: %s", path);
+        return tex;
+    }
+    GenTextureMipmaps(&tex);
+    if (tex.mipmaps > 1) {
+        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
+    } else {
+        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+    }
+    SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
+    return tex;
+}
+
+static void golf_sync_screen(GolfGame *g) {
+    int w = GetScreenWidth();
+    int h = GetScreenHeight();
+    g->screen_w = (w > 0) ? w : SCREEN_W;
+    g->screen_h = (h > 0) ? h : SCREEN_H;
+}
+
 /* ─── Init ───────────────────────────────────────────────────────────────── */
 
 /**
@@ -93,20 +147,13 @@ void Game_Init(GolfGame *g) {
     Ball_Init(&g->ball, (Vector3){0,0,0});
     GCam_Init(&g->gcam, (Vector3){0,0,0});
 
-    g->tex_ball = LoadTexture(ASSET_PATH "balle.png");
-    g->tex_club = LoadTexture(ASSET_PATH "club.png");
-    g->tex_fairway = LoadTexture(ASSET_PATH "pelouse.jpg");
-    g->tex_rough = LoadTexture(ASSET_PATH "pelouse.jpg");
-    g->tex_green = LoadTexture(ASSET_PATH "pelouse.jpg");
-    g->tex_sand = LoadTexture(ASSET_PATH "sable.jpg");
-    g->tex_water = LoadTexture(ASSET_PATH "eau.jpg");
-    SetTextureFilter(g->tex_ball, TEXTURE_FILTER_BILINEAR);
-    SetTextureFilter(g->tex_club, TEXTURE_FILTER_BILINEAR);
-    SetTextureFilter(g->tex_fairway, TEXTURE_FILTER_TRILINEAR);
-    SetTextureFilter(g->tex_rough, TEXTURE_FILTER_TRILINEAR);
-    SetTextureFilter(g->tex_green, TEXTURE_FILTER_TRILINEAR);
-    SetTextureFilter(g->tex_sand, TEXTURE_FILTER_TRILINEAR);
-    SetTextureFilter(g->tex_water, TEXTURE_FILTER_TRILINEAR);
+    g->tex_ball = load_sprite_texture(ASSET_PATH "balle.png");
+    g->tex_club = load_sprite_texture(ASSET_PATH "club.png");
+    g->tex_fairway = load_terrain_texture(ASSET_PATH "pelouse.jpg");
+    g->tex_rough = load_terrain_texture(ASSET_PATH "pelouse.jpg");
+    g->tex_green = load_terrain_texture(ASSET_PATH "pelouse.jpg");
+    g->tex_sand = load_terrain_texture(ASSET_PATH "sable.jpg");
+    g->tex_water = load_terrain_texture(ASSET_PATH "eau.jpg");
 
     g->show_trajectory = true;
     g->power           = 0.0f;
@@ -123,6 +170,8 @@ void Game_Init(GolfGame *g) {
 */
 void Game_Update(GolfGame *g, float dt) {
     int k;
+
+    golf_sync_screen(g);
 
     switch (g->state) {
 
@@ -239,6 +288,70 @@ void Game_Update(GolfGame *g, float dt) {
     if (g->state != STATE_PAUSED) g->prev_state = g->state;
 }
 
+/* ─── Daytime sky ────────────────────────────────────────────────────────── */
+
+static Color sky_lerp(Color a, Color b, float t) {
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return (Color){
+        (unsigned char)(a.r + (b.r - a.r) * t),
+        (unsigned char)(a.g + (b.g - a.g) * t),
+        (unsigned char)(a.b + (b.b - a.b) * t),
+        255
+    };
+}
+
+/**
+    @brief Draws the daytime sky behind the 3D scene (2D, before BeginMode3D).
+
+    The gradient follows the camera pitch: deep blue at the zenith, pale blue
+    at the horizon, a soft haze under it. A discreet sun is projected from a
+    fixed world direction.
+    @param[in] g Golf game state.
+*/
+static void draw_sky(GolfGame *g) {
+    const Camera3D *cam = &g->gcam.cam;
+    const Color zenith  = { 22,  84, 186, 255};
+    const Color horizon = {176, 218, 246, 255};
+    const Color haze_a  = {176, 218, 246, 255};
+    const Color haze_b  = {150, 196, 150, 255};
+    int     sw = g->screen_w, sh = g->screen_h;
+    Vector3 fwd = Vector3Normalize(Vector3Subtract(cam->target, cam->position));
+    float   pitch = asinf(Clamp(-fwd.y, -1.0f, 1.0f));      /* >0: looking down */
+    float   tanh2 = tanf(cam->fovy * 0.5f * DEG2RAD);
+    float   half  = sh * 0.5f;
+    float   hy    = half - (tanf(pitch) / tanh2) * half;    /* horizon line (px) */
+    int     bands = 240, i;
+
+    /* Sky: horizontal bands based on the elevation of each screen row */
+    for (i = 0; i < bands; i++) {
+        float y0 = sh * (float)i / bands;
+        float y1 = sh * (float)(i + 1) / bands;
+        float ym = (y0 + y1) * 0.5f;
+        float elev = -pitch - atanf((ym - half) / half * tanh2);   /* rad above the horizon */
+        Color c;
+        if (elev >= 0.0f) c = sky_lerp(horizon, zenith, powf(elev / (60.0f * DEG2RAD), 0.6f));
+        else              c = sky_lerp(haze_a, haze_b, -elev / (12.0f * DEG2RAD));
+        DrawRectangle(0, (int)y0, sw, (int)(y1 - y0) + 1, c);
+    }
+    (void)hy;
+
+    /* Soft sun (fixed world direction, in front of the tee) */
+    {
+        Vector3 sun_dir = Vector3Normalize((Vector3){-0.32f, 0.13f, 0.88f});
+        if (Vector3DotProduct(sun_dir, fwd) > 0.15f) {
+            Vector2 sp = GetWorldToScreen(Vector3Add(cam->position, Vector3Scale(sun_dir, 500.0f)), *cam);
+            float   k  = half / tanh2;                      /* px per unit of tan(angle) */
+            float   r  = 0.07f * k;
+            DrawCircleGradient((int)sp.x, (int)sp.y, r * 4.0f,
+                               (Color){255,244,200,90}, (Color){255,244,200,0});
+            DrawCircleGradient((int)sp.x, (int)sp.y, r * 1.6f,
+                               (Color){255,248,215,170}, (Color){255,248,215,0});
+            DrawCircle((int)sp.x, (int)sp.y, r * 0.45f, (Color){255,252,235,255});
+        }
+    }
+}
+
 /* ─── Draw ───────────────────────────────────────────────────────────────── */
 
 /**
@@ -246,16 +359,20 @@ void Game_Update(GolfGame *g, float dt) {
     @param[in] g Golf game state.
 */
 void Game_Draw(GolfGame *g) {
-    ClearBackground((Color){20,60,20,255});
+    golf_sync_screen(g);
+    ClearBackground((Color){150,196,150,255});
 
     if (g->state == STATE_MENU)      { UI_DrawMenu(g);      return; }
     if (g->state == STATE_SCORECARD) { UI_DrawScorecard(g); return; }
 
+    draw_sky(g);
+
     GCam_BeginMode3D(&g->gcam);
+        /* Distant meadow removed: it formed a flat band under the sky */
         DrawPlane(
             (Vector3){0, -1.5f, g->holes[g->current_hole].distance_m * SCALE / 2.0f},
             (Vector2){100, g->holes[g->current_hole].distance_m * SCALE + 40},
-            (Color){30,80,30,255}
+            (Color){58,120,52,255}
         );
         Golf_DrawTerrain(g);
         Golf_DrawHazards(g);

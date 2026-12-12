@@ -1,3 +1,11 @@
+/**
+    @file clientInterface.c
+    @brief Tetromino Fall client interface.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Stop at game over so the standalone binary works on its own.
+*/
 #include "core/board.h"
 #include "core/game.h"
 #include "core/shape.h"
@@ -20,6 +28,9 @@ static ParamsMenu_St tetrominoFall_paramsMenu = {0};
 
 static TetrominoFallGame_St tetrominoFall_game = {0};
 static bool seeded = false;
+static bool tetrominoFall_gameOver = false;
+
+void tetrominoFall_destroy(void);
 
 void tetrominoFall_init(void) {
     if (!seeded) {
@@ -36,6 +47,7 @@ void tetrominoFall_init(void) {
 
     tetrominoFall_readHighScore(&tetrominoFall_game.highScore);
     tetrominoFall_initBoard(tetrominoFall_game.board);
+    tetrominoFall_gameOver = false;
 
     // Initialize params menu (settings button)
     paramsMenu_init(&tetrominoFall_paramsMenu);
@@ -43,11 +55,20 @@ void tetrominoFall_init(void) {
 }
 
 void tetrominoFall_update(float dt) {
+    if (tetrominoFall_gameOver) {
+        if (IsKeyPressed(KEY_R) || IsKeyPressed(KEY_ENTER)) {
+            tetrominoFall_destroy();
+            tetrominoFall_init();
+        }
+        return;
+    }
+
     paramsMenu_update(&tetrominoFall_paramsMenu);
 
     tetrominoFall_mouvement(tetrominoFall_game.board, &tetrominoFall_game.boardShape, dt);
     tetrominoFall_automaticDrop(&tetrominoFall_game.speed, &tetrominoFall_game.boardShape, dt);
 
+    bool toppedOut = false;
     if (tetrominoFall_isOOB(tetrominoFall_game.boardShape) || tetrominoFall_isColliding(tetrominoFall_game.board, tetrominoFall_game.boardShape)) {
         tetrominoFall_game.boardShape.position.y--;
         tetrominoFall_putShapeInBoard(tetrominoFall_game.board, tetrominoFall_game.boardShape);
@@ -56,7 +77,11 @@ void tetrominoFall_update(float dt) {
         tetrominoFall_randomShape(&tetrominoFall_game.nextBoardShape);
 
         if (tetrominoFall_isColliding(tetrominoFall_game.board, tetrominoFall_game.boardShape)) {
-            tetrominoFall_writeHighScore(tetrominoFall_game.highScore, tetrominoFall_game.score);
+            if (tetrominoFall_game.score > tetrominoFall_game.highScore) {
+                tetrominoFall_writeHighScore(tetrominoFall_game.highScore, tetrominoFall_game.score);
+                tetrominoFall_game.highScore = tetrominoFall_game.score;
+            }
+            toppedOut = true;
         }
     }
 
@@ -73,6 +98,8 @@ void tetrominoFall_update(float dt) {
     if (clearedCount > 0 && tetrominoFall_game.clearedLineAmount % 10 == 0) {
         tetrominoFall_game.speed.duration = fmaxf(0.3f, 1.0f - 0.025f * tetrominoFall_game.difficultyMultiplier);
     }
+
+    if (toppedOut) tetrominoFall_gameOver = true;
 }
 
 void tetrominoFall_draw(void) {
@@ -92,6 +119,16 @@ void tetrominoFall_draw(void) {
     );
 
     paramsMenu_draw(&tetrominoFall_paramsMenu);
+
+    if (tetrominoFall_gameOver) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){0, 0, 0, 160});
+        const char* title = "GAME OVER";
+        DrawText(title, sw / 2 - MeasureText(title, 40) / 2, sh / 2 - 40, 40, RED);
+        const char* hint = "R ou Entree pour rejouer";
+        DrawText(hint, sw / 2 - MeasureText(hint, 20) / 2, sh / 2 + 20, 20, WHITE);
+    }
 }
 
 void tetrominoFall_destroy(void) {

@@ -4,6 +4,10 @@
     @date 2026-01-07
     @date 2026-04-14
     @brief Board clearing logic implementation.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix row/column bounds when clearing lines.
 */
 #include "core/board.h"
 
@@ -55,7 +59,7 @@ static bool isColumnFull(const Board_St* const board, const u8 col) {
         return false;
     }
     
-    for (u8 row = 0; row < board->width; ++row) {
+    for (u8 row = 0; row < board->height; ++row) {
         if (board->blocks[row][col].hitsLeft == 0) return false;
     }
     return true;
@@ -90,7 +94,7 @@ static void clearColumn(Board_St* const board, const u8 col) {
         return;
     }
 
-    for (u8 row = 0; row < board->width; ++row) {
+    for (u8 row = 0; row < board->height; ++row) {
         board->blocks[row][col].hitsLeft = 0;
     }
 }
