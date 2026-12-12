@@ -4,6 +4,10 @@
     @date 2026-03-18
     @date 2026-04-14
     @brief Implementation of the Lobby mini-game module with Editor and Advanced Physics.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Keep the player-chosen video settings when returning to the lobby.
 */
 
 #include "core/game.h"
@@ -46,7 +50,8 @@ void lobby_init(void) {
 
     firstFrame = true;
 
-    s32 savedId = isFirstInit ? -1 : lobby_game.clientId;
+    bool firstInit = isFirstInit;
+    s32 savedId = firstInit ? -1 : lobby_game.clientId;
     isFirstInit = false;
 
     // Preserve the player name across lobby re-inits
@@ -56,11 +61,18 @@ void lobby_init(void) {
     lobby_game.clientId = savedId;
 
     // Video settings persist across lobby re-init.
-    systemSettings = DEFAULT_SYSTEM_SETTING;
-    systemSettings.video.title = "Lobby";
-    error = applySystemSettings();
-    if (error != OK) {
-        log_error("System settings couldn't be applied correctly");
+    /* Apply the default video mode only the first time the window exists.
+     * Coming back from a mini-game must keep the resolution the player chose. */
+    if (firstInit) {
+        systemSettings = DEFAULT_SYSTEM_SETTING;
+        systemSettings.video.title = "Lobby";
+        error = applySystemSettings();
+        if (error != OK) {
+            log_error("System settings couldn't be applied correctly");
+        }
+    } else {
+        systemSettings.video.title = "Lobby";
+        SetWindowTitle("Lobby");
     }
 
     lobby_game.player = (Player_St) {
@@ -97,8 +109,6 @@ void lobby_init(void) {
         .zoom  = 1.0f,
     };
 
-    lobby_game.clientId = -1; // -1 means not connected to a server instance
-    
     lobby_game.playerVisuals.defaultTextureRect = (Rectangle) {
         .x = 20, .y = 60, .width = 50, .height = 50
     };

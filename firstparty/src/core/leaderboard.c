@@ -4,11 +4,21 @@
     @date 2026-04-14
     @date 2026-04-14
     @brief leaderboard.c implementation/header file
-*/
-#include "contextArena.h"
 
-#define REALLOC context_realloc     // arena-aware realloc (3-arg)
-#define FREE(x) free(x)             // arena-aware free (stub: uses standard free)
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Store leaderboard data on the libc heap and stop generating fake scores.
+*/
+#include <stdlib.h>
+
+/* Leaderboard storage is freed with da_free() (libc free). Arena pointers
+ * cannot be passed to free(), so this module uses the libc heap. */
+static void *leaderboard_realloc(void *oldptr, size_t oldsz, size_t newsz) {
+    (void)oldsz;
+    return realloc(oldptr, newsz);
+}
+#define REALLOC leaderboard_realloc
+#define FREE(ptr) free(ptr)
 #include "leaderboard.h"
 #include "APIs/generalAPI.h"
 #include "logger.h"
@@ -74,17 +84,6 @@ Leaderboard_St leaderboard_load(MiniGameId_Et gameId) {
             }
         }
         fclose(f);
-    } else {
-        // Generate test data when file doesn't exist yet
-        u32 testCount = 10;
-        da_reserve(&lb, testCount);
-
-        for (u32 i = 0; i < testCount; ++i) {
-            LeaderboardEntry_St entry = {0};
-            snprintf(entry.name, sizeof(entry.name), "Player %u", i + 1);
-            entry.score = (testCount - i) * 1000;
-            da_append(&lb, entry);
-        }
     }
 
     leaderboard_sort(&lb, LEADERBOARD_SORT_DESCENDING);

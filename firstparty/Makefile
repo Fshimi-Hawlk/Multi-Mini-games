@@ -156,9 +156,14 @@ LIB           := $(LIB_DIR)/lib$(LIB_NAME).a
 # Phony targets
 # ───────────────────────────────────────────────────────────────
 
-.PHONY: all static-lib clean help
+.PHONY: all static-lib clean help tests run-tests
 
 all: static-lib
+
+# No tests for firstparty: empty targets so that root `make tests` /
+# `make run-tests` can walk every module.
+tests run-tests:
+	@echo "firstparty : aucun test."
 
 # ───────────────────────────────────────────────────────────────
 # Directory creation (top-level only)

@@ -12,6 +12,8 @@
         - Fshimi-Hawlk:
             - Full widget migration, lobby_fonts consistency, correct title positioning,
               CSC compliance (lobby_ prefix, s32/u32, exact call formatting)
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the leaderboard game id and add an empty-leaderboard message.
 
     @note All UI now uses the shared TextButton_St widget system.
           All text uses lobby_fonts[]. Titles are positioned higher above buttons.
@@ -377,8 +379,15 @@ void lobby_drawLeaderboardMenu(void) {
         40, 0, GOLD
     );
 
-    Leaderboard_St lb = leaderboard_load(1);
+    Leaderboard_St lb = leaderboard_load(MINI_GAME_ID_KING_FOR_FOUR);
     s32 startY = 160;
+
+    if (lb.count == 0) {
+        DrawTextEx(
+            lobby_fonts[FONT24], "Aucun score enregistré",
+            (Vector2){sw / 2.0f - 140, (float)startY}, 24, 0, LIGHTGRAY
+        );
+    }
 
     for (u32 i = 0; i < 10 && i < lb.count; i++) {
         DrawTextEx(
@@ -407,4 +416,7 @@ void lobby_drawLeaderboardMenu(void) {
     textButtonDraw(&btn, lobby_fonts[FONT24], 24.0f);
 
     DrawTextEx(lobby_fonts[FONT24], "ESC pour retour", (Vector2){sw/2.0f - 100, sh - 50}, 20, 0, GRAY);
+    /* da_free() is a no-op in the lobby (FREE is defined empty). The
+     * leaderboard array is a libc allocation, so free it directly. */
+    free(lb.items);
 }

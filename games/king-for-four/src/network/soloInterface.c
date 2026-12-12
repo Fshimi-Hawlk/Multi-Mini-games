@@ -1,6 +1,10 @@
 /**
     @file soloInterface.c
     @brief Solo mode interface for King for Four - plays locally with bots without network.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the victory screen and make the solo hand self-contained.
 */
 #include <string.h>
 #include <math.h>
@@ -16,7 +20,7 @@ static GameAssets_St assets;
 static bool assets_loaded = false;
 static int selectedPlayers = 4;
 static int solo_localPlayerId = 0;
-static int gameStatus = 0; // 0 = menu, 1 = playing
+static int gameStatus = 0; // 0 = menu, 1 = playing, 2 = victory
 static int winnerId = -1;
 
 static float bot_think_timer = 0.0f;
@@ -155,7 +159,7 @@ static void handleBotTurn(int playerId, float dt) {
     
     for (int i = 0; i < soloState.numPlayers; i++) {
         if (soloState.players[i].hand.size == 0) {
-            gameStatus = 0;
+            gameStatus = 2;
             winnerId = i;
             break;
         }
@@ -173,6 +177,15 @@ void kingForFour_soloUpdate(float dt) {
         } else if (showInfo_window) {
             showInfo_window = false;
         }
+    }
+
+    if (gameStatus == 2) {
+        if (IsKeyPressed(KEY_ENTER)) startSoloGame();
+        else if (IsKeyPressed(KEY_ESCAPE)) {
+            gameStatus = 0;
+            winnerId = -1;
+        }
+        return;
     }
 
     // Menu state - player selection
@@ -261,14 +274,14 @@ void kingForFour_soloUpdate(float dt) {
                         
                         for (int i = 0; i < soloState.numPlayers; i++) {
                             if (soloState.players[i].hand.size == 0) {
-                                gameStatus = 0;
+                                gameStatus = 2;
                                 winnerId = i;
                                 break;
                             }
                         }
                     }
                 }
-            } else if (CheckCollisionPointRec(GetMousePosition(), kingForFour_getDeckRect(assets))) {
+            } else if (gameStatus == 1 && CheckCollisionPointRec(GetMousePosition(), kingForFour_getDeckRect(assets))) {
                 kingForFour_playerDrawCard(&soloState, solo_localPlayerId);
                 lastPlayer_who_moved = solo_localPlayerId;
                 last_action_type = 1;
@@ -278,8 +291,33 @@ void kingForFour_soloUpdate(float dt) {
                     cardPop_timer = 0.5f;
                     lastSeen_topCard = top;
                 }
-                // Advance to next player
-                soloState.currentPlayer = (soloState.currentPlayer + soloState.gameDirection + soloState.numPlayers) % soloState.numPlayers;
+
+                /* Same rule as the bots: a drawn card that can be played is played. */
+                bool holdTurn = false;
+                int newIdx = soloState.players[solo_localPlayerId].hand.size - 1;
+                if (newIdx >= 0 && soloState.discardPile.size > 0) {
+                    Card_St newCard = soloState.players[solo_localPlayerId].hand.cards[newIdx];
+                    if (kingForFour_isMoveValid(soloState.activeColor, newCard, top)) {
+                        if (newCard.color == CARD_BLACK) {
+                            isChoosingColor = true;
+                            pendingCardIndex = newIdx;
+                            holdTurn = true;
+                        } else if (kingForFour_tryPlayCard(&soloState, solo_localPlayerId, newIdx)) {
+                            last_action_type = 0;
+                            applySoloCardEffect(newCard);
+                        }
+                    }
+                }
+                if (!holdTurn) {
+                    soloState.currentPlayer = (soloState.currentPlayer + soloState.gameDirection + soloState.numPlayers) % soloState.numPlayers;
+                }
+                for (int i = 0; i < soloState.numPlayers; i++) {
+                    if (soloState.players[i].hand.size == 0) {
+                        gameStatus = 2;
+                        winnerId = i;
+                        break;
+                    }
+                }
             }
         }
     }
@@ -364,10 +402,6 @@ void kingForFour_soloDraw(void) {
         const char* txt = (winnerId == solo_localPlayerId) ? "VICTOIRE !" : TextFormat("%s A GAGNÉ !", soloState.players[winnerId].name);
         DrawText(txt, GetScreenWidth()/2 - MeasureText(txt, 80)/2, GetScreenHeight()/2 - 100, 80, winnerId == solo_localPlayerId ? GREEN : RED);
         DrawText("Appuyez sur ENTREE pour rejouer ou ESC pour menu", GetScreenWidth()/2 - 220, GetScreenHeight()/2 + 50, 20, GRAY);
-        
-        if (IsKeyPressed(KEY_ENTER)) {
-            startSoloGame();
-        }
     }
     
     // Info Icon

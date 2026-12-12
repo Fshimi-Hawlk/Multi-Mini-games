@@ -4,6 +4,10 @@
     @date 2026-04-02
     @date 2026-04-14
     @brief Client-side implementation of the Twist Cube game interface managing local game state and server communication.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Show the solo launch hint.
 */
 
 #include "raylib.h"
@@ -251,7 +255,7 @@ void twistCube_draw(void) {
     
     if (!game_started) {
         DrawText("RUBIK BATTLE ROYALE", 10, 10, 30, GOLD);
-        if (myIdInternal != -1) DrawText("Appuyez sur M pour lancer", 10, 50, 20, GREEN);
+        if (networkSocket < 0 || myIdInternal != -1) DrawText("Appuyez sur M pour lancer", 10, 50, 20, GREEN);
         else DrawText("En attente de l'hôte...", 10, 50, 20, LIGHTGRAY);
     } else {
         DrawText(TextFormat("PROGRÈS: %.1f%%", solve_progress), 10, 10, 20, SKYBLUE);

@@ -4,6 +4,10 @@
     @date 2026-02-07
     @date 2026-04-14
     @brief Implementation of the Snake mini-game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the high-score handling.
 */
 #include "core/game.h"
 #include "ui/game.h"
@@ -121,7 +125,8 @@ Error_Et snake_gameLoop(SnakeGame_St* const game) {
     
     if (snake_selfCollision(&game->snake, nextPos) || snake_isOOB(nextPos)) {
         if (game->nbApple > game->highScore) {
-            snake_writeRecord(game->nbApple);
+            game->highScore = game->nbApple;
+            snake_writeRecord(game->highScore);
         }
 
         game->base.running = false;
@@ -134,8 +139,14 @@ Error_Et snake_gameLoop(SnakeGame_St* const game) {
             snake_snakeAppend(&game->snake, nextPos);
 
             if (game->board[nextPos.y][nextPos.x] == GAME_TILE_APPLE) {
-                snake_spawnApple(game->board);
                 game->nbApple++;
+                if (!snake_spawnApple(game->board)) {
+                    if (game->nbApple > game->highScore) {
+                        game->highScore = game->nbApple;
+                        snake_writeRecord(game->highScore);
+                    }
+                    game->base.running = false;
+                }
 
             } else {
                 snake_snakeRemove(&game->snake, &previousTailPos);
@@ -227,7 +238,8 @@ void snake_update(SnakeGame_St* game, float dt) {
     
     if (snake_selfCollision(&game->snake, nextPos) || snake_isOOB(nextPos)) {
         if (game->nbApple > game->highScore) {
-            snake_writeRecord(game->nbApple);
+            game->highScore = game->nbApple;
+            snake_writeRecord(game->highScore);
         }
         game->base.running = false;
         return;
@@ -240,8 +252,14 @@ void snake_update(SnakeGame_St* game, float dt) {
         snake_snakeAppend(&game->snake, nextPos);
 
         if (game->board[nextPos.y][nextPos.x] == GAME_TILE_APPLE) {
-            snake_spawnApple(game->board);
             game->nbApple++;
+            if (!snake_spawnApple(game->board)) {
+                if (game->nbApple > game->highScore) {
+                    game->highScore = game->nbApple;
+                    snake_writeRecord(game->highScore);
+                }
+                game->base.running = false;
+            }
         } else {
             snake_snakeRemove(&game->snake, &previousTailPos);
             game->board[previousTailPos.y][previousTailPos.x] = GAME_TILE_GRASS;

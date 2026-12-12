@@ -4,6 +4,10 @@
     @date 2026-04-02
     @date 2026-04-14
     @brief Client-side network interface for Chess.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Apply en-passant on received and local moves; add solo and local two-player start.
 */
 
 #include "chessAPI.h"
@@ -13,6 +17,7 @@
 #include "event.h"
 #include "rendering.h"
 #include "ai.h"
+#include "algo.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -128,12 +133,14 @@ void chess_onData(s32 player_id, u8 action, const void* data, u16 len) {
             // Apply move to local board
             Piece_st* p = current_board[move.from_y][move.from_x];
             if (p) {
+                bool targetWasEmpty = (current_board[move.to_y][move.to_x] == NULL);
                 Piece_st* captured = current_board[move.to_y][move.to_x];
                 if (captured) captured->isTaken = true;
                 current_board[move.to_y][move.to_x] = p;
                 current_board[move.from_y][move.from_x] = NULL;
                 p->pos.x = move.to_x;
                 p->pos.y = move.to_y;
+                resolveEnPassant(current_board, p, move.from_x, move.from_y, move.to_x, move.to_y, targetWasEmpty);
                 playerTurn = !playerTurn;
             }
         }
@@ -178,6 +185,11 @@ void chess_update(float dt) {
             if (IsKeyPressed(KEY_LEFT)) selected_bot_level = (selected_bot_level + 3) % 4;
             
             if (IsKeyPressed(KEY_ENTER)) {
+                if (networkSocket < 0) {
+                    game_status = 1;
+                    game_started = true;
+                    printf("[CHESS] Solo game started (bot level %d)\n", (int)selected_bot_level);
+                } else {
                 printf("[CHESS] Host sending START_GAME...\n");
                 GameTLVHeader_St tlv = { .gameId = MINI_GAME_ID_CHESS, .action = ACTION_CODE_START_GAME, .length = htons(sizeof(s32)) };
                 RUDPHeader_St h;
@@ -191,13 +203,16 @@ void chess_update(float dt) {
                 s32 net_level = (s32)htonl((uint32_t)selected_bot_level);
                 memcpy(ptr, &net_level, sizeof(s32)); ptr += sizeof(s32);
                 send(networkSocket, buf, (size_t)(ptr - buf), 0);
+                }
             }
         }
     } else {
         // Playing
-        if (playerTurn == my_color) {
+        bool localHotseat = (networkSocket < 0 && selected_bot_level == 0);
+        if (playerTurn == my_color || localHotseat) {
             handleEvents(current_board);
             if (saveMove) {
+                if (networkSocket >= 0) {
                 ChessMovePayload_St payload = {
                     .from_x = (u8)previousMoveCell[0].x, .from_y = (u8)previousMoveCell[0].y,
                     .to_x = (u8)previousMoveCell[1].x, .to_y = (u8)previousMoveCell[1].y,
@@ -214,6 +229,7 @@ void chess_update(float dt) {
                 memcpy(ptr, &tlv, sizeof(tlv)); ptr += sizeof(tlv);
                 memcpy(ptr, &payload, sizeof(payload)); ptr += sizeof(payload);
                 send(networkSocket, buf, (size_t)(ptr - buf), 0);
+                }
                 saveMove = false;
             }
         } else if (my_id_internal == 0 && selected_bot_level > 0) {
@@ -233,14 +249,17 @@ void chess_update(float dt) {
                     // Apply locally
                     Piece_st* p = current_board[payload.from_y][payload.from_x];
                     if (p) {
+                        bool targetWasEmpty = (current_board[payload.to_y][payload.to_x] == NULL);
                         Piece_st* captured = current_board[payload.to_y][payload.to_x];
                         if (captured) captured->isTaken = true;
                         current_board[payload.to_y][payload.to_x] = p;
                         current_board[payload.from_y][payload.from_x] = NULL;
                         p->pos.x = payload.to_x;
                         p->pos.y = payload.to_y;
+                        resolveEnPassant(current_board, p, payload.from_x, payload.from_y, payload.to_x, payload.to_y, targetWasEmpty);
                         playerTurn = !playerTurn;
-                        
+
+                        if (networkSocket >= 0) {
                         // Broadcast to others
                         GameTLVHeader_St tlv = { .gameId = MINI_GAME_ID_CHESS, .action = ACTION_CODE_CHESS_MOVE, .length = htons(sizeof(payload)) };
                         RUDPHeader_St h;
@@ -253,6 +272,7 @@ void chess_update(float dt) {
                         memcpy(ptr, &tlv, sizeof(tlv)); ptr += sizeof(tlv);
                         memcpy(ptr, &payload, sizeof(payload)); ptr += sizeof(payload);
                         send(networkSocket, buf, (size_t)(ptr - buf), 0);
+                        }
                     }
                 }
                 bot_delay = 0;

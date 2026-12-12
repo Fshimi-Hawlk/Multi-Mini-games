@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief UI rendering for the mini-golf game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the UI layout inside the lobby window; match the menu to the daytime sky.
 */
 #include "golf.h"
 
@@ -143,7 +147,7 @@ void UI_DrawHUD(GolfGame *g) {
     /* Trou – haut centre */
     {
         int tw;
-        snprintf(buf, sizeof(buf), "TROU %d/%d  •  PAR %d  •  %.0f m",
+        snprintf(buf, sizeof(buf), "TROU %d/%d  |  PAR %d  |  %.0f m",
                  h->index, MAX_HOLES, h->par, h->distance_m);
         tw = MeasureText(buf, 20);
         draw_panel(sw/2-tw/2-12, 6, tw+24, 32,
@@ -238,10 +242,10 @@ void UI_DrawHUD(GolfGame *g) {
 
     if (g->state == STATE_AIMING)
         DrawText("< > Viser | 1-6 Club | Tab Club suivant | Espace Tirer | T Trajectoire | F1-F4 Camera | Echap Pause",
-                 10, g->screen_h-22, 12, (Color){200,200,200,160});
+                 10, g->screen_h-16, 12, (Color){200,200,200,160});
     if (g->state == STATE_POWER)
         DrawText("Espace / Clic  ->  Frapper  |  Retour  ->  Annuler",
-                 10, g->screen_h-22, 14, (Color){255,220,100,200});
+                 10, g->screen_h-16, 14, (Color){255,220,100,200});
 }
 
 /* ─── Minimap ────────────────────────────────────────────────────────────── */
@@ -252,7 +256,7 @@ void UI_DrawHUD(GolfGame *g) {
 */
 void UI_DrawMinimap(GolfGame *g) {
     HoleData *h   = &g->holes[g->current_hole];
-    int       mx  = 10, my = g->screen_h-175, mw = 130, mh = 155;
+    int       mx  = 10, my = g->screen_h - 245, mw = 130, mh = 155;
     float     zmax  = h->distance_m * SCALE + 10.0f;
     float     mg    = 8.0f;
     float     mmw   = mw - mg*2;
@@ -307,7 +311,7 @@ void UI_DrawClubSelector(GolfGame *g) {
     if (g->state != STATE_AIMING && g->state != STATE_POWER) return;
 
     cx      = g->screen_w / 2;
-    cy      = g->screen_h - 58;
+    cy      = g->screen_h - 74;
     cw      = 90; ch = 36; gap = 4;
     total_w = CLUB_COUNT*(cw+gap) - gap;
     sx      = cx - total_w/2;
@@ -342,7 +346,23 @@ void UI_DrawMenu(GolfGame *g) {
     bool  hov;
     int   i;
 
-    DrawRectangleGradientV(0,0,sw,sh,(Color){10,60,20,255},(Color){5,30,10,255});
+    /* Daytime sky: deep blue -> light blue, soft sun, clouds, meadow */
+    {
+        int hy = (int)(sh * 0.80f);
+        DrawRectangleGradientV(0,0,sw,hy,(Color){22,84,186,255},(Color){176,218,246,255});
+        DrawRectangleGradientV(0,hy,sw,sh-hy,(Color){104,160,92,255},(Color){58,120,52,255});
+        DrawCircleGradient((int)(sw*0.82f),(int)(sh*0.20f),sh*0.20f,
+                           (Color){255,244,200,100},(Color){255,244,200,0});
+        DrawCircle((int)(sw*0.82f),(int)(sh*0.20f),sh*0.035f,(Color){255,252,235,255});
+        for (i = 0; i < 4; i++) {
+            float cx = fmodf(sw*(0.12f + 0.27f*i) + t*6.0f*(1.0f+0.3f*i), sw + 240.0f) - 120.0f;
+            float cy = sh*(0.52f + 0.07f*(float)(i%2)) - 12.0f*i;
+            float rr = sh*0.045f*(1.0f + 0.2f*(float)(i%3));
+            DrawCircleGradient((int)cx,(int)cy,rr*1.7f,(Color){255,255,255,210},(Color){255,255,255,0});
+            DrawCircleGradient((int)(cx+rr*1.3f),(int)(cy+rr*0.15f),rr*1.4f,(Color){255,255,255,200},(Color){255,255,255,0});
+            DrawCircleGradient((int)(cx-rr*1.3f),(int)(cy+rr*0.2f),rr*1.3f,(Color){255,255,255,200},(Color){255,255,255,0});
+        }
+    }
 
     /* Titre */
     pulse = 1.0f + sinf(t*1.5f)*0.025f;
@@ -357,20 +377,20 @@ void UI_DrawMenu(GolfGame *g) {
 
     /* Sous-titre */
     draw_text_center("Parcours officiel 9 trous  R&A / USGA", sh/4+85, 17,
-                     (Color){180,220,160,200});
+                     (Color){235,246,255,235});
 
     /* Encart infos */
-    draw_panel(sw/2-220, sh/2-55, 440, 110,
+    draw_panel(sw/2-220, sh/2-30, 440, 110,
                (Color){0,0,0,140}, (Color){255,215,0,100});
     {
         const char *info[] = {
-            "9 trous  •  Par 35  •  3175 m",
+            "9 trous  |  Par 35  |  3175 m",
             "Driver, Bois 3, Fer 5, Fer 9, Wedge, Putter",
             "Bunkers, lacs, rough, vent dynamique"
         };
         for (i = 0; i < 3; i++) {
             int iw = MeasureText(info[i], 16);
-            DrawText(info[i], sw/2-iw/2, sh/2-40+i*30, 16, (Color){200,230,200,230});
+            DrawText(info[i], sw/2-iw/2, sh/2-15+i*30, 16, (Color){200,230,200,230});
         }
     }
 
@@ -390,7 +410,7 @@ void UI_DrawMenu(GolfGame *g) {
     }
 
     DrawText("< > Viser | Espace Tirer | Tab Club | Echap Pause",
-             10, sh-28, 13, (Color){150,180,150,180});
+             10, sh-28, 13, (Color){240,250,240,230});
 
     if (hov && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         g->state       = STATE_HOLE_INTRO;
@@ -421,7 +441,7 @@ void UI_DrawHoleIntro(GolfGame *g) {
     snprintf(buf, sizeof(buf), "TROU %d", h->index);
     draw_text_center(buf, sh/2-80, 64, (Color){255,215,0,(unsigned char)(255*alpha)});
 
-    snprintf(buf, sizeof(buf), "PAR %d  •  %.0f metres", h->par, h->distance_m);
+    snprintf(buf, sizeof(buf), "PAR %d  |  %.0f metres", h->par, h->distance_m);
     draw_text_center(buf, sh/2, 24, (Color){255,255,255,(unsigned char)(255*alpha)});
 
     {

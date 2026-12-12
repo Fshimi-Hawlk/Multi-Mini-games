@@ -4,6 +4,10 @@
     @date 2026-03-01
     @date 2026-04-14
     @brief Bowling mini-game – full 3D rendering, confetti, audience, animated results.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the 10th-frame bonus rolls and the total knocked-pins count.
 */
 #include "core/game.h"
 #include "APIs/generalAPI.h"
@@ -519,7 +523,6 @@ static void bowling_handleBallStopped(BowlingGame_St* game) {
 
     bool wasGutter   = physics_isGutterBall(&game->ball, LANE_WIDTH, GUTTER_WIDTH);
     int  knockedPins = bowling_countKnockedPins(game);
-    game->stats.totalPinsKnocked += knockedPins;
 
     Frame_St* frame = &game->frames[game->currentFrame];
     bool isTenthFrame = (game->currentFrame == BOWLING_MAX_FRAMES - 1);
@@ -549,6 +552,8 @@ static void bowling_handleBallStopped(BowlingGame_St* game) {
         /* Normal case: roll 2 of a non-reset frame (cumulative since roll 1). */
         pinsThisRoll = (frame->numRolls == 0) ? knockedPins : knockedPins - frame->rolls[0];
     }
+    if (pinsThisRoll < 0) pinsThisRoll = 0;
+    game->stats.totalPinsKnocked += pinsThisRoll;
     if (frame->numRolls == 0 && wasGutter && knockedPins == 0) game->stats.gutterBalls++;
 
     if (frame->numRolls < 3) {
@@ -1621,8 +1626,8 @@ void bowling_update(BowlingGame_St* game, float dt) {
             Vector3 dir    = Vector3Normalize((Vector3){-sinf(angle), 0, -cosf(angle)});
             float launchPower = game->power * 10.0f + 4.0f;
             physics_launchBall(&game->ball, dir, launchPower, game->spin);
-        } else if (!game->ball.isRolling
-                   && (f->isStrike || (f->numRolls >= 2 && !needs3rd))) {
+        } else if (!game->ball.isRolling && !needs3rd
+                   && (f->isStrike || f->numRolls >= 2)) {
             bowling_nextFrame(game);
         } else if (!game->ball.isRolling) {
             bowling_resetBallState(game);

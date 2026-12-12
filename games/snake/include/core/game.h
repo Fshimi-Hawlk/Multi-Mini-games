@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Core gameplay logic for the Snake mini-game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Adjust the game API for the tail-collision fix.
 */
 #ifndef CORE_GAME_H
 #define CORE_GAME_H
@@ -63,8 +67,9 @@ int snake_initBoard(Board_t board, const Snake_St* const snake);
     @brief Spawns an apple at a random empty position on the board.
 
     @param[in,out] board    The game board where the apple will be spawned.
+    @return                 false when no empty cell remains (the board is full).
 */
-void snake_spawnApple(Board_t board);
+bool snake_spawnApple(Board_t board);
 
 /**
     @brief Writes the high score to the record file.

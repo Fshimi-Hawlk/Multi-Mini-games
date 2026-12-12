@@ -4,6 +4,10 @@
     @date 2026-02-01
     @date 2026-04-14
     @brief Core Solitaire game logic
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the false defeat detection.
 */
 #include "core/game.h"
 #include "ui/renderer.h"
@@ -378,27 +382,29 @@ void solitaire_checkLose(SolitaireGameState_St* game) {
     /* FIX: if the stock still has cards the player can draw, it is never a
      * loss — we do not know what those cards will unlock. Only evaluate
      * movability when both stock and waste are exhausted (no more draws). */
+    /* A draw is still available while the stock has cards, so this cannot
+     * be a loss yet. An empty waste is not a loss by itself: the tableau
+     * may still have a legal move. */
     if (game->stock.count > 0) return;
 
-    if (game->stock.count == 0 && game->waste.count == 0) {
-        game->isLost = true;
-        return;
-    }
-
-    /* Check whether any visible tableau top card has a legal move. */
+    /* Any face-up card can start a tableau sequence. Only the pile top
+     * can move to a foundation. */
     for (int i = 0; i < NUM_TABLEAU_PILES; i++) {
-        if (game->tableau[i].count > 0) {
-            Card_St* topCard = game->tableau[i].cards[game->tableau[i].count - 1];
-            if (topCard->isFaceUp) {
+        Pile_St* pile = &game->tableau[i];
+        for (int k = 0; k < pile->count; k++) {
+            Card_St* card = pile->cards[k];
+            if (!card->isFaceUp) continue;
+
+            if (k == pile->count - 1) {
                 for (int j = 0; j < NUM_FOUNDATION_PILES; j++) {
-                    if (solitaire_isValidMove(topCard, &game->foundation[j])) {
+                    if (solitaire_isValidMove(card, &game->foundation[j])) {
                         return;
                     }
                 }
-                for (int j = 0; j < NUM_TABLEAU_PILES; j++) {
-                    if (j != i && solitaire_isValidMove(topCard, &game->tableau[j])) {
-                        return;
-                    }
+            }
+            for (int j = 0; j < NUM_TABLEAU_PILES; j++) {
+                if (j != i && solitaire_isValidMove(card, &game->tableau[j])) {
+                    return;
                 }
             }
         }

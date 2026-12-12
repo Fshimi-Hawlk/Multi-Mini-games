@@ -4,6 +4,10 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Rendering functions for chess.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Show "Promotion" while waiting for the promotion choice.
 */
 #include "rendering.h"
 #include "globals.h"
@@ -231,7 +235,8 @@ void renderFrame(Board_t board) {
 
     const char *text = finished 
                      ? (patFinished ? "Draw" : (playerTurn ? "White victory" : "Black victory")) 
-                     : (!playerTurn && !waitingForPromotion ? "White to move" : "Black to move");
+                     : (waitingForPromotion ? "Promotion"
+                        : (!playerTurn ? "White to move" : "Black to move"));
 
 
     int fontSize = 25;

@@ -120,7 +120,6 @@ static void listSaves(SaveEntryVec_St* outList) {
             fclose(f);
             continue;
         }
-        fclose(f);
 
         SaveEntry_St entryData = {0};
         strncpy(entryData.filename, entry->d_name, 63);
@@ -133,6 +132,7 @@ static void listSaves(SaveEntryVec_St* outList) {
         if (fread(&lostFlag, 1, 1, f) == 1) {
             entryData.hasBeenLost = (lostFlag != 0);
         }
+        fclose(f);
         entryData.timestamp = st.st_mtime;
 
         da_append(outList, entryData);

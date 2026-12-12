@@ -4,6 +4,10 @@
     @date 2026-02-01
     @date 2026-04-14
     @brief Configuration constants for Solitaire
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix the sounds asset path.
 */
 #ifndef UTILS_CONFIGS_H
 #define UTILS_CONFIGS_H
@@ -30,6 +34,6 @@
 
 #define CYAN RGB(0, 255, 255)           ///< Cyan color
 
-#define SOUNDS_PATH "assets/sounds/"    ///< Path to sounds assets
+#define SOUNDS_PATH ASSET_PATH "sounds/"    ///< Path to sounds assets
 
 #endif // UTILS_CONFIGS_H

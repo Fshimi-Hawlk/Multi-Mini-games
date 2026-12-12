@@ -4,6 +4,10 @@
     @date 2026-04-07
     @date 2026-04-14
     @brief Physics simulation implementation for Suika game.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Stop the infinite merge-particle loop.
 */
 #include "core/physics.h"
 #include "core/game.h"
@@ -22,7 +26,7 @@
 */
 static void suika_spawnMergeParticles(SuikaGame_St* game, Vector2 position, Color color) {
     int count = 8 + (rand() % 5);
-    for (int i = 0; i < count && game->particleCount < SUIKA_MAX_PARTICLES;  ) {
+    for (int i = 0; i < count && game->particleCount < SUIKA_MAX_PARTICLES; i++) {
         Particle_St* p = &game->particles[game->particleCount++];
         float angle = (float)(rand() % 360) * DEG2RAD;
         float speed = 50.0f + (float)(rand() % 100);

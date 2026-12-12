@@ -4,6 +4,10 @@
     @date 2026-01-07
     @date 2026-04-14
     @brief Score management functions implementation.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix row/column bounds in the board-clearing score.
 */
 #include "core/game.h"
 #include "core/board.h"
@@ -119,11 +123,11 @@ void polyBlast_buildScoreRelatedTexts(ScoringState_St* const scoringState) {
 */
 static f32 calculateBoardClearingScore(const Board_St* const board) {
     u8 linesCleared = 0;
-    for (u8 row = 0; row < board->width; ++row) {
+    for (u8 row = 0; row < board->height; ++row) {
         linesCleared += board->rowsToClear[row];
     }
 
-    for (u8 col = 0; col < board->height; ++col) {
+    for (u8 col = 0; col < board->width; ++col) {
         linesCleared += board->columnsToClear[col];
     }
 

@@ -4,6 +4,11 @@
     @date 2024-01-01
     @date 2026-04-14
     @brief Game logic and algorithms for Chess.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Implement en-passant capture, its move legality check and its undo during simulation.
+            - v1.1 Bugfix Patch: Reset the turn and en-passant state on new game; validate replayed moves.
 */
 #include "algo.h"
 #include "globals.h"
@@ -30,6 +35,29 @@ void selectPiece(Board_t board, IVec2_st targetPos) {
     @param[in]     boardPos          The target coordinates
     @return bool True if the move was successful, false otherwise
 */
+void resolveEnPassant(Board_t board, Piece_st* piece, int fromX, int fromY, int toX, int toY, bool targetWasEmpty) {
+    (void)fromX;
+    if (piece != NULL && piece->name == PIECE_NAME_PAWN && targetWasEmpty
+        && enPassantX == toX && enPassantY == toY) {
+        int direction = (piece->color == COLOR_PIECE_WHITE) ? -1 : 1;
+        int vy = toY - direction;
+        if (!isOOB(toX, vy) && board[vy][toX] != NULL
+            && board[vy][toX]->name == PIECE_NAME_PAWN
+            && board[vy][toX] != piece) {
+            board[vy][toX]->isTaken = true;
+            board[vy][toX] = NULL;
+        }
+    }
+
+    if (piece != NULL && piece->name == PIECE_NAME_PAWN && abs(toY - fromY) == 2) {
+        enPassantX = toX;
+        enPassantY = (fromY + toY) / 2;
+    } else {
+        enPassantX = -1;
+        enPassantY = -1;
+    }
+}
+
 bool movement(Board_t board, Piece_st* selectionnedPiece, IVec2_st boardPos) {
     IVec2_st posPIECE_NAME_ROOKDep, posPIECE_NAME_ROOKArr;
     Piece_st* tempPiece = NULL;
@@ -94,11 +122,15 @@ bool movement(Board_t board, Piece_st* selectionnedPiece, IVec2_st boardPos) {
         previousMoveCell[1].x = selectionnedPiece->pos.x;
         previousMoveCell[1].y = selectionnedPiece->pos.y;
         
+        bool targetWasEmpty = (board[boardPos.y][boardPos.x] == NULL);
+
         if (board[boardPos.y][boardPos.x]) {
             board[boardPos.y][boardPos.x]->isTaken = true;
         }
         
         board[boardPos.y][boardPos.x] = selectionnedPiece;
+
+        resolveEnPassant(board, selectionnedPiece, posDeb.x, posDeb.y, boardPos.x, boardPos.y, targetWasEmpty);
 
         if (selectionnedPiece->name == PIECE_NAME_PAWN && (boardPos.y == 0 || boardPos.y == 7)) {
             waitingForPromotion = true;
@@ -146,6 +178,10 @@ bool canBePlaced(Board_t board, Piece_st* selectionnedPiece, int col, int row) {
                 return true;
 
             if ((abs(dx) == 1) && (dy == direction) && board[row][col])
+                return true;
+
+            if ((abs(dx) == 1) && (dy == direction) && !board[row][col]
+                && enPassantX == col && enPassantY == row)
                 return true;
 
             break;
@@ -289,6 +325,21 @@ bool isInCheck(Board_t board, Piece_st* selectionnedPiece, int targetColumn, int
     board[targetLine][targetColumn]->pos.x = targetColumn;
     board[targetLine][targetColumn]->pos.y = targetLine;
 
+    Piece_st* epVictim = NULL;
+    int epVY = -1;
+    if (selectionnedPiece->name == PIECE_NAME_PAWN && adversaryPieceSave == NULL
+        && enPassantX == targetColumn && enPassantY == targetLine) {
+        int direction = (selectionnedPiece->color == COLOR_PIECE_WHITE) ? -1 : 1;
+        epVY = targetLine - direction;
+        if (!isOOB(targetColumn, epVY) && board[epVY][targetColumn] != NULL
+            && board[epVY][targetColumn]->name == PIECE_NAME_PAWN
+            && board[epVY][targetColumn] != selectionnedPiece) {
+            epVictim = board[epVY][targetColumn];
+            epVictim->isTaken = true;
+            board[epVY][targetColumn] = NULL;
+        }
+    }
+
     for (int i = 0; i < PIECES_PER_PLAYER; i++) {
         if (!adversaryPlayer->pieces[i] || adversaryPlayer->pieces[i] == NULL || adversaryPlayer->pieces[i]->isTaken)
             continue;
@@ -300,6 +351,11 @@ bool isInCheck(Board_t board, Piece_st* selectionnedPiece, int targetColumn, int
     board[selectedPieceSaveY][selectedPieceSaveX] = selectionnedPiece;  
     board[selectedPieceSaveY][selectedPieceSaveX]->pos.x = selectedPieceSaveX;  
     board[selectedPieceSaveY][selectedPieceSaveX]->pos.y = selectedPieceSaveY;  
+
+    if (epVictim != NULL && epVY >= 0) {
+        epVictim->isTaken = false;
+        board[epVY][targetColumn] = epVictim;
+    }
     
     if (adversaryPieceSave) {
         adversaryPieceSave->isTaken = false;
@@ -468,11 +524,10 @@ bool promotionChoice(Board_t board) {
     piece->name = promotionVers;
     waitingForPromotion = false;
 
-    char temp[32]; // Increased size
-    strncpy(temp, moveMade, sizeof(temp)-1);
-    temp[sizeof(temp)-1] = '\0';
-
-    snprintf(moveMade, 12, "%s+%c", temp, names[promotionVers]);
+    // moveMade is 12 bytes (game.c, clientInterface.c): append
+    // "+X" after the move, leaving room for those 2 characters and '\0'.
+    size_t moveLen = strnlen(moveMade, 12 - 3);
+    snprintf(moveMade + moveLen, 12 - moveLen, "+%c", names[promotionVers]);
 
     saveMove = true;
 
@@ -493,13 +548,14 @@ void applyPredifinedMoves(Board_t board, char *coupPredefinis[], int nCoup) {
     PieceName_et promotionVers;
 
     moveSimulationRendering = true;
+    playerTurn = COLOR_PIECE_WHITE;
+    enPassantX = -1;
+    enPassantY = -1;
 
     renderFrame(board);
 
     for (int i = 0; i < nCoup; i++) {
         WaitTime(0.5);
-
-        playerTurn = !playerTurn;
 
         posSrc.x = coupPredefinis[i][0] - 'a';
         posSrc.y = BOARD_SIZE - (coupPredefinis[i][1] - '1') - 1;
@@ -512,10 +568,15 @@ void applyPredifinedMoves(Board_t board, char *coupPredefinis[], int nCoup) {
 
         if (!targetPiece) {
             error("%s:%d are wrong no piece here", coupPredefinis[i], i);
+            moveSimulationRendering = false;
             return;
         }
 
-        movement(board, targetPiece, posDest);
+        if (!movement(board, targetPiece, posDest)) {
+            error("%s:%d illegal move", coupPredefinis[i], i);
+            moveSimulationRendering = false;
+            return;
+        }
 
         if (strlen(coupPredefinis[i]) == 6) {
             switch (coupPredefinis[i][5]) {
@@ -543,6 +604,7 @@ void applyPredifinedMoves(Board_t board, char *coupPredefinis[], int nCoup) {
             waitingForPromotion = false;
         }
 
+        playerTurn = !playerTurn;
         renderFrame(board);
     }
 

@@ -4,48 +4,40 @@
     @date 2026-03-11
     @date 2026-04-14
     @brief Standalone entry point for testing the King-for-Four game.
+
+    The previous main called kingforfour_initGame(), which is not defined.
+    Local play uses the solo client interface.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Rewrite the standalone entry point on top of the solo client interface.
 */
-#include <stddef.h>
 #include "raylib.h"
 
-#include "kingForFourAPI.h"
-#include "APIs/generalAPI.h"
-
-#include "logger.h"
+void kingForFour_soloInit(void);
+void kingForFour_soloUpdate(float dt);
+void kingForFour_soloDraw(void);
+void kingForFour_soloDestroy(void);
 
 /**
  * @brief Main function for the standalone King-for-Four test application.
  * @return 0 on successful exit, 1 on initialization error.
  */
 int main(void) {
-    // Initialisation Window
-    InitWindow(1280, 720, "King For Four - Standalone Test");
+    SetTraceLogLevel(LOG_WARNING);
+    InitWindow(1280, 720, "King For Four");
     SetTargetFPS(60);
 
-    KingForFourGame_St* game = NULL;
-    
-    // Initialisation du jeu via votre API
-    Error_Et err = kingforfour_initGame(&game);
-    if (err != OK) {
-        TraceLog(LOG_ERROR, "Erreur lors de l'initialisation du jeu");
-        CloseWindow();
-        return 1;
-    }
+    kingForFour_soloInit();
 
-    // Boucle de jeu (Frame par Frame)
     while (!WindowShouldClose()) {
-        kingforfour_gameLoop(game);
-        
-        // Arrêt si le jeu signale running = false (via cast BaseGame_St)
-        if (!((BaseGame_St*)game)->running) break;
+        kingForFour_soloUpdate(GetFrameTime());
+        BeginDrawing();
+        kingForFour_soloDraw();
+        EndDrawing();
     }
 
-    // Nettoyage final
-    kingforfour_freeGame(&game);
+    kingForFour_soloDestroy();
     CloseWindow();
-    
     return 0;
 }
-
-#define LOGGER_IMPLEMENTATION
-#include "logger.h"

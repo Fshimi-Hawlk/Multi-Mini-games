@@ -1,3 +1,7 @@
+# run-tests uses process substitution (> >(tee …)), which is bash-specific:
+# under /bin/sh (dash) the recipe fails with "Syntax error: redirection unexpected".
+SHELL := /bin/bash
+
 tests: $(TEST_BINS)
 	@if [ -z "$(TEST_BINS)" ]; then \
 		echo "No tests found - nothing to build."; \

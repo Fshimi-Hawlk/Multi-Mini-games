@@ -5,6 +5,10 @@
     @date 2026-02-08
     @date 2026-04-02
     @brief Program entry point for the lobby client – lobby main loop, game scene manager, networking and module dispatching.
+
+    Contributors:
+        - Maxime CHAUVEAU:
+            - v1.1 Bugfix Patch: Fix return from a mini-game and settings handling.
 */
 
 #include "ui/menus.h"
@@ -272,15 +276,11 @@ void switchMinigame(u8 gameId) {
 
     if (miniGameInterfaces[gameId]) {
         // Notify server that we are leaving the current minigame room (if any)
-        if (currentMiniGameID != MINI_GAME_ID_LOBBY && currentMiniGameID != MINI_GAME_ID_EDITOR && gameId == MINI_GAME_ID_LOBBY) {
-            GameTLVHeader_St tlv = { .gameId = currentMiniGameID, .action = ACTION_CODE_QUIT_GAME, .length = 0 };
+        if (currentMiniGameID != MINI_GAME_ID_LOBBY && currentMiniGameID != MINI_GAME_ID_EDITOR && gameId == MINI_GAME_ID_LOBBY && networkSocket >= 0) {
             RUDPHeader_St h;
-            rudpGenerateHeader(&serverConnection, ACTION_CODE_GAME_DATA, &h);
+            rudpGenerateHeader(&serverConnection, ACTION_CODE_QUIT_GAME, &h);
             h.senderId = htons((u16) lobby_game.clientId);
-            u8 buf[64];
-            memcpy(buf, &h, sizeof(h));
-            memcpy(buf + sizeof(h), &tlv, sizeof(tlv));
-            send(networkSocket, buf, sizeof(h) + sizeof(tlv), 0);
+            send(networkSocket, &h, sizeof(h), 0);
         }
 
         if (currentMiniGame && currentMiniGame->destroy) {

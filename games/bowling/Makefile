@@ -243,11 +243,16 @@ endif
 .SECONDARY: $(LIB_OBJECTS) $(MAIN_OBJECT) $(TEST_OBJECTS)
 
 # Rules
-.PHONY: all tests static-lib clean clean-obj rebuild rebuild-tests copy-assets run-main run-gdb run-wsl help
+.PHONY: all tests static-lib clean clean-obj rebuild rebuild-tests copy-assets run-main run-gdb run-wsl help run-tests
 
 all: $(BIN)
 
 tests: $(TEST_BINS)
+
+# No tests for bowling: empty target so that root `make run-tests`
+# can walk every module.
+run-tests: tests
+	@echo "bowling : aucun test."
 
 static-lib: $(LIB_OBJECTS)
 	$(SILENT_PREFIX)mkdir -p $(LIB_DIR)
